@@ -26,6 +26,7 @@ async function loadAsset(filePath, contentType) {
 const assets = new Map([
   ["/", await loadAsset(path.join(root, "index.html"), "text/html; charset=utf-8")],
   ["/dashboard.js", await loadAsset(path.join(root, "dist", "dashboard.js"), "text/javascript; charset=utf-8")],
+  ["/coverage.js", await loadAsset(path.join(root, "dist", "coverage.js"), "text/javascript; charset=utf-8")],
 ]);
 for (const [url, filename, contentType] of [
   ["/data/world_bank_indicators.json", "world_bank_indicators.json", "application/json; charset=utf-8"],

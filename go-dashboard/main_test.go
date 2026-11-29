@@ -62,6 +62,7 @@ Example,EXM,100,200
 		"el valor del año anterior es el denominador", "Tendencia del crecimiento interanual",
 		"Variación acumulada (1960–1961)", "100.00%",
 		"Auditoría de cobertura (1960–1961)", "Años observados / totales",
+		"Primero disponible", "Mayor intervalo sin datos",
 		"Servicios de datos", "Actividad en directo", "no se envían datos de uso",
 		"Personaliza tu vista", "Guardar esta vista en este dispositivo",
 		"Borrar vista guardada",
@@ -88,14 +89,37 @@ Missing Economy,MIS,,,
 	for _, row := range page.CoverageRows {
 		coverageByCode[row.Code] = row
 	}
-	if got := coverageByCode["CMP"]; got.Observed != "3/3" || got.Rate != "100.0%" || got.Missing != "None" {
+	if got := coverageByCode["CMP"]; got.Observed != "3/3" || got.Rate != "100.0%" ||
+		got.First != "1960" || got.Last != "1962" || got.LongestGap != "None" || got.Missing != "None" {
 		t.Errorf("complete coverage should include zero-valued observations: %+v", got)
 	}
-	if got := coverageByCode["PAR"]; got.Observed != "2/3" || got.Rate != "66.7%" || got.Missing != "1961" {
+	if got := coverageByCode["PAR"]; got.Observed != "2/3" || got.Rate != "66.7%" ||
+		got.First != "1960" || got.Last != "1962" || got.LongestGap != "1961" || got.Missing != "1961" {
 		t.Errorf("partial coverage should identify the missing year: %+v", got)
 	}
-	if got := coverageByCode["MIS"]; got.Observed != "0/3" || got.Rate != "0.0%" || got.Missing != "1960, 1961, 1962" {
+	if got := coverageByCode["MIS"]; got.Observed != "0/3" || got.Rate != "0.0%" ||
+		got.First != "Unavailable" || got.Last != "Unavailable" || got.LongestGap != "1960–1962 (3)" ||
+		got.Missing != "1960, 1961, 1962" {
 		t.Errorf("missing observations should report zero coverage: %+v", got)
+	}
+}
+
+func TestCoverageAuditFindsLongestMissingRunAndEarliestTie(t *testing.T) {
+	dataset, err := loadDataset(strings.NewReader(`Country Name,Country Code,2000,2001,2002,2003,2004,2005
+Gapped Economy,GAP,10,,,20,,
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest("GET", "/?from=2000&to=2005&country=GAP", nil)
+	page := buildPage(dataset, request)
+	if len(page.CoverageRows) != 1 {
+		t.Fatalf("expected one coverage row, got %+v", page.CoverageRows)
+	}
+	got := page.CoverageRows[0]
+	if got.Observed != "2/6" || got.Rate != "33.3%" || got.First != "2000" ||
+		got.Last != "2003" || got.LongestGap != "2001–2002 (2)" || got.Missing != "2001, 2002, 2004, 2005" {
+		t.Errorf("unexpected coverage gap summary: %+v", got)
 	}
 }
 

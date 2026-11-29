@@ -1,3 +1,5 @@
+import { summarizeCoverage } from "./coverage.js";
+
 interface Country {
   code: string;
   name: string;
@@ -56,6 +58,9 @@ const translations = {
     coverageHint: "Shows reported observations for the selected indicator. Coverage describes availability, not data quality.",
     coverageObserved: "Observed / total years",
     coverageRate: "Coverage",
+    coverageFirst: "First reported",
+    coverageLast: "Last reported",
+    coverageLongestGap: "Longest missing run",
     coverageMissing: "Missing years",
     noMissingYears: "None",
     services: "Data services",
@@ -141,6 +146,9 @@ const translations = {
     coverageHint: "Muestra las observaciones disponibles del indicador seleccionado. La cobertura indica disponibilidad, no calidad de los datos.",
     coverageObserved: "Años observados / totales",
     coverageRate: "Cobertura",
+    coverageFirst: "Primero disponible",
+    coverageLast: "Último disponible",
+    coverageLongestGap: "Mayor intervalo sin datos",
     coverageMissing: "Años sin datos",
     noMissingYears: "Ninguno",
     services: "Servicios de datos",
@@ -226,6 +234,9 @@ const translations = {
     coverageHint: "Affiche les observations disponibles pour l’indicateur choisi. La couverture décrit la disponibilité, pas la qualité des données.",
     coverageObserved: "Années observées / total",
     coverageRate: "Couverture",
+    coverageFirst: "Première année disponible",
+    coverageLast: "Dernière année disponible",
+    coverageLongestGap: "Plus longue période manquante",
     coverageMissing: "Années manquantes",
     noMissingYears: "Aucune",
     services: "Services de données",
@@ -496,6 +507,9 @@ function applyStaticTranslations(): void {
   element<HTMLTableCellElement>("coverage-country-heading").textContent = message("country");
   element<HTMLTableCellElement>("coverage-observed-heading").textContent = message("coverageObserved");
   element<HTMLTableCellElement>("coverage-rate-heading").textContent = message("coverageRate");
+  element<HTMLTableCellElement>("coverage-first-heading").textContent = message("coverageFirst");
+  element<HTMLTableCellElement>("coverage-last-heading").textContent = message("coverageLast");
+  element<HTMLTableCellElement>("coverage-longest-gap-heading").textContent = message("coverageLongestGap");
   element<HTMLTableCellElement>("coverage-missing-heading").textContent = message("coverageMissing");
   element<HTMLParagraphElement>("coverage-hint").textContent = message("coverageHint");
   element<HTMLHeadingElement>("services-heading").textContent = message("services");
@@ -932,7 +946,7 @@ function renderCoverageAudit(countries: Country[], fromYear: number, toYear: num
   if (countries.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 4;
+    cell.colSpan = 7;
     cell.className = "missing";
     cell.textContent = message("selectCountry");
     row.append(cell);
@@ -940,26 +954,42 @@ function renderCoverageAudit(countries: Country[], fromYear: number, toYear: num
     return;
   }
   for (const country of countries) {
-    let observedYears = 0;
-    const missingYears: number[] = [];
+    const availableYears = new Set<number>();
     for (let year = fromYear; year <= toYear; year++) {
-      if (valueFor(country, year, indicator) === undefined) missingYears.push(year);
-      else observedYears += 1;
+      if (valueFor(country, year, indicator) !== undefined) availableYears.add(year);
     }
+    const summary = summarizeCoverage(fromYear, toYear, availableYears);
     const row = document.createElement("tr");
     const countryCell = document.createElement("td");
     countryCell.textContent = `${country.code} — ${country.name}`;
     const observedCell = document.createElement("td");
     observedCell.className = "numeric";
-    observedCell.textContent = `${observedYears}/${totalYears}`;
+    observedCell.textContent = `${summary.observedYears}/${totalYears}`;
     const rateCell = document.createElement("td");
     rateCell.className = "numeric";
-    rateCell.textContent = `${((observedYears / totalYears) * 100).toFixed(1)}%`;
+    rateCell.textContent = `${((summary.observedYears / totalYears) * 100).toFixed(1)}%`;
+    const firstCell = document.createElement("td");
+    firstCell.className = "numeric";
+    firstCell.textContent = summary.firstObservedYear === undefined
+      ? message("unavailable")
+      : String(summary.firstObservedYear);
+    const lastCell = document.createElement("td");
+    lastCell.className = "numeric";
+    lastCell.textContent = summary.lastObservedYear === undefined
+      ? message("unavailable")
+      : String(summary.lastObservedYear);
+    const longestGapCell = document.createElement("td");
+    longestGapCell.className = "numeric";
+    longestGapCell.textContent = summary.longestMissingStart === undefined || summary.longestMissingEnd === undefined
+      ? message("noMissingYears")
+      : summary.longestMissingStart === summary.longestMissingEnd
+        ? String(summary.longestMissingStart)
+        : `${summary.longestMissingStart}–${summary.longestMissingEnd} (${summary.longestMissingEnd - summary.longestMissingStart + 1})`;
     const missingCell = document.createElement("td");
-    missingCell.textContent = missingYears.length > 0
-      ? missingYears.join(", ")
+    missingCell.textContent = summary.missingYears.length > 0
+      ? summary.missingYears.join(", ")
       : message("noMissingYears");
-    row.append(countryCell, observedCell, rateCell, missingCell);
+    row.append(countryCell, observedCell, rateCell, firstCell, lastCell, longestGapCell, missingCell);
     body.append(row);
   }
 }

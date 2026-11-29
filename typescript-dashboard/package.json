@@ -1,10 +1,11 @@
 {
   "name": "gdp-dashboard-typescript",
   "private": true,
-  "version": "1.5.0",
+  "type": "module",
+  "version": "1.6.0",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test server.test.mjs ../scripts/refresh-dashboard-data.test.mjs ../scripts/install-branch.test.mjs",
+    "test": "npm run build && node --test server.test.mjs coverage.test.mjs ../scripts/refresh-dashboard-data.test.mjs ../scripts/install-branch.test.mjs",
     "start": "node server.mjs"
   },
   "devDependencies": {

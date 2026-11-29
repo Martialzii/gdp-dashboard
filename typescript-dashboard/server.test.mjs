@@ -60,6 +60,7 @@ test("serves cached dashboard assets and streams the dataset", async (t) => {
   assert.match(pageText, /id="restore-view"/);
   assert.match(pageText, /id="clear-view"/);
   assert.match(pageText, /id="coverage-body"/);
+  assert.match(pageText, /coverage-longest-gap-heading/);
   assert.match(pageText, /Data coverage audit/);
   assert.match(pageText, /Data services/);
   assert.match(pageText, /Live activity/);
@@ -77,6 +78,10 @@ test("serves cached dashboard assets and streams the dataset", async (t) => {
   assert.match(scriptText, /renderGrowthTrend/);
   assert.match(scriptText, /renderCumulativeGrowth/);
   assert.match(scriptText, /renderCoverageAudit/);
+  assert.match(scriptText, /longestMissingStart/);
+  const coverageModule = await fetch(`${base}/coverage.js`);
+  assert.equal(coverageModule.status, 200);
+  assert.match(await coverageModule.text(), /summarizeCoverage/);
   assert.match(scriptText, /activityExported/);
   assert.match(scriptText, /renderServiceStatus/);
   assert.match(scriptText, /gdp-dashboard:saved-view:v1/);

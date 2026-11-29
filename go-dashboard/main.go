@@ -20,7 +20,7 @@ import (
 	"sync"
 )
 
-var appVersion = "1.5.0"
+var appVersion = "1.6.0"
 
 type Country struct {
 	Code         string
@@ -135,11 +135,14 @@ type cumulativeGrowthRow struct {
 }
 
 type coverageRow struct {
-	Code     string
-	Name     string
-	Observed string
-	Rate     string
-	Missing  string
+	Code       string
+	Name       string
+	Observed   string
+	Rate       string
+	First      string
+	Last       string
+	LongestGap string
+	Missing    string
 }
 
 type gridLine struct {
@@ -228,6 +231,9 @@ type uiText struct {
 	CoverageHint       string
 	CoverageObserved   string
 	CoverageRate       string
+	CoverageFirst      string
+	CoverageLast       string
+	CoverageLongestGap string
 	CoverageMissing    string
 	NoMissingYears     string
 	Services           string
@@ -304,7 +310,9 @@ func translationsFor(language string) uiText {
 			CoverageHeading:  "Auditoría de cobertura ({from}–{to})",
 			CoverageHint:     "Muestra las observaciones disponibles del indicador seleccionado. La cobertura indica disponibilidad, no calidad de los datos.",
 			CoverageObserved: "Años observados / totales", CoverageRate: "Cobertura",
-			CoverageMissing: "Años sin datos", NoMissingYears: "Ninguno",
+			CoverageFirst: "Primero disponible", CoverageLast: "Último disponible",
+			CoverageLongestGap: "Mayor intervalo sin datos",
+			CoverageMissing:    "Años sin datos", NoMissingYears: "Ninguno",
 			Services: "Servicios de datos", ServiceReady: "El servicio de datos del panel está disponible.",
 			ServiceSource: "Fuente", ServiceUpdated: "Última actualización de la instantánea",
 			ActivityHeading:    "Actividad en directo",
@@ -362,7 +370,9 @@ func translationsFor(language string) uiText {
 			CoverageHeading:  "Audit de couverture ({from}–{to})",
 			CoverageHint:     "Affiche les observations disponibles pour l’indicateur choisi. La couverture décrit la disponibilité, pas la qualité des données.",
 			CoverageObserved: "Années observées / total", CoverageRate: "Couverture",
-			CoverageMissing: "Années manquantes", NoMissingYears: "Aucune",
+			CoverageFirst: "Première année disponible", CoverageLast: "Dernière année disponible",
+			CoverageLongestGap: "Plus longue période manquante",
+			CoverageMissing:    "Années manquantes", NoMissingYears: "Aucune",
 			Services: "Services de données", ServiceReady: "Le service de données du tableau de bord est disponible.",
 			ServiceSource: "Source", ServiceUpdated: "Dernière actualisation de l’instantané",
 			ActivityHeading:    "Activité en direct",
@@ -420,7 +430,9 @@ func translationsFor(language string) uiText {
 			CoverageHeading:  "Data coverage audit ({from}–{to})",
 			CoverageHint:     "Shows reported observations for the selected indicator. Coverage describes availability, not data quality.",
 			CoverageObserved: "Observed / total years", CoverageRate: "Coverage",
-			CoverageMissing: "Missing years", NoMissingYears: "None",
+			CoverageFirst: "First reported", CoverageLast: "Last reported",
+			CoverageLongestGap: "Longest missing run",
+			CoverageMissing:    "Missing years", NoMissingYears: "None",
 			Services: "Data services", ServiceReady: "Dashboard data service is available.",
 			ServiceSource: "Source", ServiceUpdated: "Snapshot last refreshed",
 			ActivityHeading:    "Live activity",
@@ -647,8 +659,8 @@ const pageTemplate = `<!doctype html>
     {{range .CumulativeGrowthRows}}<tr><td>{{.Code}} — {{.Name}}</td><td class="numeric {{if eq .Change $.Text.Unavailable}}missing{{end}}">{{.Change}}</td></tr>{{else}}<tr><td class="missing">{{.Text.SelectCountry}}</td></tr>{{end}}
   </tbody></table></div>
   <h2>{{.CoverageHeading}}</h2><p class="hint">{{.Text.CoverageHint}}</p>
-  <div class="panel"><table><thead><tr><th>{{.Text.Country}}</th><th class="numeric">{{.Text.CoverageObserved}}</th><th class="numeric">{{.Text.CoverageRate}}</th><th>{{.Text.CoverageMissing}}</th></tr></thead><tbody>
-    {{range .CoverageRows}}<tr><td>{{.Code}} — {{.Name}}</td><td class="numeric">{{.Observed}}</td><td class="numeric">{{.Rate}}</td><td>{{.Missing}}</td></tr>{{else}}<tr><td colspan="4" class="missing">{{.Text.SelectCountry}}</td></tr>{{end}}
+  <div class="panel chart-wrap"><table><thead><tr><th>{{.Text.Country}}</th><th class="numeric">{{.Text.CoverageObserved}}</th><th class="numeric">{{.Text.CoverageRate}}</th><th class="numeric">{{.Text.CoverageFirst}}</th><th class="numeric">{{.Text.CoverageLast}}</th><th class="numeric">{{.Text.CoverageLongestGap}}</th><th>{{.Text.CoverageMissing}}</th></tr></thead><tbody>
+    {{range .CoverageRows}}<tr><td>{{.Code}} — {{.Name}}</td><td class="numeric">{{.Observed}}</td><td class="numeric">{{.Rate}}</td><td class="numeric">{{.First}}</td><td class="numeric">{{.Last}}</td><td class="numeric">{{.LongestGap}}</td><td>{{.Missing}}</td></tr>{{else}}<tr><td colspan="7" class="missing">{{.Text.SelectCountry}}</td></tr>{{end}}
   </tbody></table></div>
   <h2>{{.MapHeading}}</h2><section class="panel chart-wrap"><svg viewBox="0 0 1000 500" role="img" aria-label="{{.MapAlt}}">
     {{range .MapCountries}}<path d="{{.Path}}" fill="{{.Fill}}" stroke="#fff" stroke-width="0.7"><title>{{.Title}}</title></path>{{else}}<text x="500" y="250" text-anchor="middle" fill="#758198">{{.Text.MissingMapData}}</text>{{end}}
@@ -1365,24 +1377,62 @@ func buildPage(dataset *Dataset, request *http.Request) pageData {
 		})
 		observedYears := 0
 		missingYears := make([]string, 0, to-from+1)
+		firstObserved, lastObserved := 0, 0
+		gapStart, longestGapStart, longestGapEnd, longestGapLength := -1, 0, 0, 0
 		for year := from; year <= to; year++ {
 			if _, available := valueAt(dataset, country, year, indicator); available {
 				observedYears++
+				if firstObserved == 0 {
+					firstObserved = year
+				}
+				lastObserved = year
+				if gapStart >= 0 {
+					gapLength := year - gapStart
+					if gapLength > longestGapLength {
+						longestGapStart, longestGapEnd, longestGapLength = gapStart, year-1, gapLength
+					}
+					gapStart = -1
+				}
 			} else {
 				missingYears = append(missingYears, strconv.Itoa(year))
+				if gapStart < 0 {
+					gapStart = year
+				}
+			}
+		}
+		if gapStart >= 0 {
+			gapLength := to - gapStart + 1
+			if gapLength > longestGapLength {
+				longestGapStart, longestGapEnd = gapStart, to
 			}
 		}
 		missing := text.NoMissingYears
 		if len(missingYears) > 0 {
 			missing = strings.Join(missingYears, ", ")
 		}
+		longestGap := text.NoMissingYears
+		if longestGapStart > 0 {
+			if longestGapStart == longestGapEnd {
+				longestGap = strconv.Itoa(longestGapStart)
+			} else {
+				longestGap = fmt.Sprintf("%d–%d (%d)", longestGapStart, longestGapEnd, longestGapEnd-longestGapStart+1)
+			}
+		}
+		first, last := text.Unavailable, text.Unavailable
+		if firstObserved > 0 {
+			first = strconv.Itoa(firstObserved)
+			last = strconv.Itoa(lastObserved)
+		}
 		totalYears := to - from + 1
 		page.CoverageRows = append(page.CoverageRows, coverageRow{
-			Code:     code,
-			Name:     country.Name,
-			Observed: fmt.Sprintf("%d/%d", observedYears, totalYears),
-			Rate:     fmt.Sprintf("%.1f%%", float64(observedYears)/float64(totalYears)*100),
-			Missing:  missing,
+			Code:       code,
+			Name:       country.Name,
+			Observed:   fmt.Sprintf("%d/%d", observedYears, totalYears),
+			Rate:       fmt.Sprintf("%.1f%%", float64(observedYears)/float64(totalYears)*100),
+			First:      first,
+			Last:       last,
+			LongestGap: longestGap,
+			Missing:    missing,
 		})
 	}
 	groupTotals := make(map[string]struct {
