@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>GDP dashboard</title>
+    <style>
+      :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #172033; background: #f5f7fb; font-synthesis: none; }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      main { max-width: 1160px; margin: 0 auto; padding: 40px 24px 64px; }
+      h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
+      .intro { color: #647087; line-height: 1.6; margin: 12px 0 28px; max-width: 720px; }
+      .panel { background: white; border: 1px solid #e4e9f1; border-radius: 16px; padding: 22px; box-shadow: 0 8px 26px #16244308; }
+      .controls { display: grid; grid-template-columns: repeat(3, minmax(200px, 1fr)); gap: 24px; align-items: start; }
+      label, .control-title { font-weight: 650; font-size: .94rem; }
+      .years { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+      .year-field { display: grid; gap: 6px; color: #59667d; font-size: .84rem; }
+      input[type=range] { width: 100%; accent-color: #3764d8; }
+      select { width: 100%; min-height: 142px; margin-top: 10px; padding: 8px; border: 1px solid #d5dce7; border-radius: 9px; color: inherit; background: white; }
+      select:not([multiple]) { min-height: 44px; }
+      .hint { margin: 7px 0 0; color: #738097; font-size: .8rem; }
+      h2 { font-size: 1.2rem; margin: 32px 0 14px; letter-spacing: -.015em; }
+      .chart-wrap { overflow-x: auto; }
+      svg.chart { display: block; width: 100%; min-width: 560px; height: auto; }
+      .world-map-wrap { overflow-x: auto; }
+      svg.world-map-svg { display: block; width: 100%; min-width: 560px; height: auto; }
+      .grid-line { stroke: #e8edf4; stroke-width: 1; }
+      .axis-label { fill: #758198; font-size: 12px; }
+      .series-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+      .legend { display: flex; gap: 12px 20px; flex-wrap: wrap; margin-top: 12px; color: #49556b; font-size: .85rem; }
+      .legend-item { display: inline-flex; gap: 7px; align-items: center; }
+      .swatch { width: 10px; height: 10px; border-radius: 50%; }
+      .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+      .metric { padding: 16px; border: 1px solid #e4e9f1; border-radius: 12px; }
+      .metric-code { color: #657187; font-size: .84rem; font-weight: 650; }
+      .metric-value { margin-top: 8px; font-size: 1.45rem; font-weight: 720; letter-spacing: -.03em; }
+      .metric-growth { margin-top: 4px; color: #18835b; font-size: .83rem; }
+      .metric-growth.na { color: #78849a; }
+      .actions { display: flex; justify-content: flex-end; margin: 18px 0 0; }
+      .export-button { border: 0; border-radius: 8px; background: #3764d8; color: white; padding: 10px 15px; font: inherit; font-weight: 650; cursor: pointer; }
+      .export-button:disabled { cursor: not-allowed; opacity: .55; }
+      .two-column { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+      .activity-feed { margin: 12px 0 0; padding-left: 22px; color: #49556b; }
+      .activity-feed li { padding: 5px 0; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 10px 12px; border-bottom: 1px solid #edf1f6; text-align: left; }
+      th { color: #657187; font-size: .82rem; }
+      td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+      .missing { color: #78849a; }
+      .empty { color: #758198; text-align: center; padding: 44px 12px; }
+      .error { color: #a52e38; background: #fff0f0; border-radius: 10px; padding: 14px; }
+      @media (max-width: 680px) { main { padding: 28px 16px 48px; } .controls { grid-template-columns: 1fr; } .panel { padding: 17px; } }
+    </style>
+    <script type="module" src="/dashboard.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1 id="app-title">🌍 GDP dashboard</h1>
+      <p class="intro"><span id="intro-before">Explore economic indicators from</span> <a id="data-source-link" href="https://data.worldbank.org/">World Bank Open Data</a>.</p>
+      <div id="status" role="status" aria-live="polite">Loading GDP data…</div>
+      <section id="dashboard" hidden>
+        <div class="two-column">
+          <section class="panel" aria-labelledby="services-heading">
+            <h2 id="services-heading">Data services</h2>
+            <p id="service-ready" role="status">Dashboard data service is available.</p>
+            <p class="hint"><span id="service-source-label">Source</span>: <span id="service-source"></span></p>
+            <p class="hint"><span id="service-updated-label">Snapshot last refreshed</span>: <time id="service-updated"></time></p>
+          </section>
+          <section class="panel" aria-labelledby="activity-heading">
+            <h2 id="activity-heading">Live activity</h2>
+            <p id="activity-privacy" class="hint"></p>
+            <ol id="activity-feed" class="activity-feed" aria-live="polite" aria-relevant="additions"></ol>
+          </section>
+          <section class="panel" aria-labelledby="preferences-heading">
+            <h2 id="preferences-heading">Personalize your view</h2>
+            <p id="preferences-privacy" class="hint"></p>
+            <div class="actions">
+              <button id="save-view" class="export-button" type="button">Save this view on this device</button>
+              <button id="restore-view" class="export-button" type="button">Restore saved view</button>
+              <button id="clear-view" class="export-button" type="button">Clear saved view</button>
+            </div>
+            <p id="preferences-status" class="hint" role="status" aria-live="polite"></p>
+          </section>
+        </div>
+        <div class="panel controls">
+          <label for="language"><span id="language-label">Language</span>
+            <select id="language">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+            </select>
+          </label>
+          <label for="indicator"><span id="indicator-label">Indicator</span>
+            <select id="indicator">
+              <option value="gdp">GDP (current US$)</option>
+              <option value="gdpPerCapita">GDP per capita (current US$)</option>
+              <option value="realGDP">Real GDP (constant 2015 US$)</option>
+            </select>
+          </label>
+          <div>
+            <label id="region-label" for="region-filter">Region</label>
+            <select id="region-filter"></select>
+          </div>
+          <div>
+            <label id="income-label" for="income-filter">Income group</label>
+            <select id="income-filter"></select>
+          </div>
+          <div>
+            <div id="years-label" class="control-title">Years</div>
+            <div class="years">
+              <label class="year-field" for="from-year"><span id="from-label">From</span> <output id="from-value"></output><input id="from-year" type="range"></label>
+              <label class="year-field" for="to-year"><span id="to-label">To</span> <output id="to-value"></output><input id="to-year" type="range"></label>
+            </div>
+          </div>
+          <div>
+            <label id="countries-label" for="countries">Countries</label>
+            <input type="hidden" name="countriesSelected" value="1">
+            <select id="countries" multiple aria-describedby="country-hint"></select>
+            <p class="hint" id="country-hint">Filters narrow the country list, map, and group averages. Use Ctrl (Windows/Linux) or ⌘ (Mac) to select multiple countries.</p>
+          </div>
+        </div>
+        <h2 id="chart-heading">GDP over time</h2>
+        <div class="panel">
+          <div id="chart" class="chart-wrap"></div>
+          <div id="legend" class="legend"></div>
+        </div>
+        <h2 id="metrics-heading"></h2>
+        <div id="metrics" class="metrics"></div>
+        <div class="actions">
+          <button id="export-csv" class="export-button" type="button">Export visible data as CSV</button>
+        </div>
+        <div class="two-column">
+          <section>
+            <h2 id="ranking-heading">GDP rankings</h2>
+            <div class="panel"><table><thead><tr><th id="ranking-rank-heading">Rank</th><th id="ranking-country-heading">Country</th><th id="ranking-value-heading" class="numeric">GDP</th></tr></thead><tbody id="rankings"></tbody></table></div>
+          </section>
+          <section>
+            <h2 id="growth-heading">Annual GDP growth</h2>
+            <p id="annual-growth-hint" class="hint"></p>
+            <div class="panel"><table><thead><tr><th id="growth-country-heading">Country</th><th id="growth-value-heading" class="numeric">Growth</th></tr></thead><tbody id="annual-growth"></tbody></table></div>
+          </section>
+        </div>
+        <h2 id="growth-trend-heading">Year-over-year growth trend</h2>
+        <p id="growth-trend-hint" class="hint"></p>
+        <div class="panel chart-wrap"><table><thead id="growth-trend-head"></thead><tbody id="growth-trend-body"></tbody></table></div>
+        <h2 id="cumulative-growth-heading">Cumulative change over selected period</h2>
+        <p id="cumulative-growth-hint" class="hint"></p>
+        <div class="panel"><table><thead><tr><th id="cumulative-country-heading">Country</th><th id="cumulative-value-heading" class="numeric">Change</th></tr></thead><tbody id="cumulative-growth"></tbody></table></div>
+        <h2 id="coverage-heading">Data coverage audit</h2>
+        <p id="coverage-hint" class="hint"></p>
+        <div class="panel chart-wrap"><table><thead><tr><th id="coverage-country-heading">Country</th><th id="coverage-observed-heading" class="numeric">Observed / total years</th><th id="coverage-rate-heading" class="numeric">Coverage</th><th id="coverage-first-heading" class="numeric">First reported</th><th id="coverage-last-heading" class="numeric">Last reported</th><th id="coverage-longest-gap-heading" class="numeric">Longest missing run</th><th id="coverage-missing-heading">Missing years</th></tr></thead><tbody id="coverage-body"></tbody></table></div>
+        <h2 id="map-heading">World map</h2>
+        <div class="panel world-map-wrap"><div id="world-map"></div><div id="map-legend" class="legend"></div></div>
+        <h2 id="comparison-heading">Regional and income-group comparisons</h2>
+        <p id="comparison-hint" class="hint">Averages use countries matching the selected filters and with reported values for the selected indicator and year.</p>
+        <div class="panel"><div id="group-comparisons"></div></div>
+      </section>
+    </main>
+  </body>
+</html>

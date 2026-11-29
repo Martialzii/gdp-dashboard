@@ -136,6 +136,11 @@ venv.bak/
 .spyderproject
 .spyproject
 
+# JavaScript / TypeScript
+node_modules/
+typescript-dashboard/dist/
+/bin/
+
 # Rope project settings
 .ropeproject
 
