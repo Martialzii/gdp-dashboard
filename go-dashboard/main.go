@@ -20,7 +20,7 @@ import (
 	"sync"
 )
 
-var appVersion = "1.6.0"
+var appVersion = "1.7.0"
 
 type Country struct {
 	Code         string
@@ -142,6 +142,7 @@ type coverageRow struct {
 	First      string
 	Last       string
 	LongestGap string
+	Grade      string
 	Missing    string
 }
 
@@ -231,6 +232,7 @@ type uiText struct {
 	CoverageHint       string
 	CoverageObserved   string
 	CoverageRate       string
+	CoverageGrade      string
 	CoverageFirst      string
 	CoverageLast       string
 	CoverageLongestGap string
@@ -308,8 +310,9 @@ func translationsFor(language string) uiText {
 			CumulativeGrowth: "Variación acumulada ({from}–{to})",
 			CumulativeHint:   "Cambio porcentual desde el año inicial hasta el año final, usando el valor del año inicial como denominador.",
 			CoverageHeading:  "Auditoría de cobertura ({from}–{to})",
-			CoverageHint:     "Muestra las observaciones disponibles del indicador seleccionado. La cobertura indica disponibilidad, no calidad de los datos.",
+			CoverageHint:     "Indica disponibilidad, no calidad de los datos. Calificaciones: A ≥95%, B ≥80%, C ≥60%, D ≥40%, E >0%, F =0%.",
 			CoverageObserved: "Años observados / totales", CoverageRate: "Cobertura",
+			CoverageGrade: "Calificación de cobertura",
 			CoverageFirst: "Primero disponible", CoverageLast: "Último disponible",
 			CoverageLongestGap: "Mayor intervalo sin datos",
 			CoverageMissing:    "Años sin datos", NoMissingYears: "Ninguno",
@@ -368,8 +371,9 @@ func translationsFor(language string) uiText {
 			CumulativeGrowth: "Variation cumulée ({from}–{to})",
 			CumulativeHint:   "Variation en pourcentage entre les années de début et de fin, avec la valeur de l'année de début comme dénominateur.",
 			CoverageHeading:  "Audit de couverture ({from}–{to})",
-			CoverageHint:     "Affiche les observations disponibles pour l’indicateur choisi. La couverture décrit la disponibilité, pas la qualité des données.",
+			CoverageHint:     "Indique la disponibilité, pas la qualité des données. Notes : A ≥95%, B ≥80%, C ≥60%, D ≥40%, E >0%, F =0%.",
 			CoverageObserved: "Années observées / total", CoverageRate: "Couverture",
+			CoverageGrade: "Note de couverture",
 			CoverageFirst: "Première année disponible", CoverageLast: "Dernière année disponible",
 			CoverageLongestGap: "Plus longue période manquante",
 			CoverageMissing:    "Années manquantes", NoMissingYears: "Aucune",
@@ -428,8 +432,9 @@ func translationsFor(language string) uiText {
 			CumulativeGrowth: "Cumulative change ({from}–{to})",
 			CumulativeHint:   "Percent change from the selected start year to the end year, using the start-year value as the denominator.",
 			CoverageHeading:  "Data coverage audit ({from}–{to})",
-			CoverageHint:     "Shows reported observations for the selected indicator. Coverage describes availability, not data quality.",
+			CoverageHint:     "Shows availability, not data quality. Grades: A ≥95%, B ≥80%, C ≥60%, D ≥40%, E >0%, F =0%.",
 			CoverageObserved: "Observed / total years", CoverageRate: "Coverage",
+			CoverageGrade: "Coverage grade",
 			CoverageFirst: "First reported", CoverageLast: "Last reported",
 			CoverageLongestGap: "Longest missing run",
 			CoverageMissing:    "Missing years", NoMissingYears: "None",
@@ -659,8 +664,8 @@ const pageTemplate = `<!doctype html>
     {{range .CumulativeGrowthRows}}<tr><td>{{.Code}} — {{.Name}}</td><td class="numeric {{if eq .Change $.Text.Unavailable}}missing{{end}}">{{.Change}}</td></tr>{{else}}<tr><td class="missing">{{.Text.SelectCountry}}</td></tr>{{end}}
   </tbody></table></div>
   <h2>{{.CoverageHeading}}</h2><p class="hint">{{.Text.CoverageHint}}</p>
-  <div class="panel chart-wrap"><table><thead><tr><th>{{.Text.Country}}</th><th class="numeric">{{.Text.CoverageObserved}}</th><th class="numeric">{{.Text.CoverageRate}}</th><th class="numeric">{{.Text.CoverageFirst}}</th><th class="numeric">{{.Text.CoverageLast}}</th><th class="numeric">{{.Text.CoverageLongestGap}}</th><th>{{.Text.CoverageMissing}}</th></tr></thead><tbody>
-    {{range .CoverageRows}}<tr><td>{{.Code}} — {{.Name}}</td><td class="numeric">{{.Observed}}</td><td class="numeric">{{.Rate}}</td><td class="numeric">{{.First}}</td><td class="numeric">{{.Last}}</td><td class="numeric">{{.LongestGap}}</td><td>{{.Missing}}</td></tr>{{else}}<tr><td colspan="7" class="missing">{{.Text.SelectCountry}}</td></tr>{{end}}
+  <div class="panel chart-wrap"><table><thead><tr><th>{{.Text.Country}}</th><th class="numeric">{{.Text.CoverageObserved}}</th><th class="numeric">{{.Text.CoverageRate}}</th><th class="numeric">{{.Text.CoverageGrade}}</th><th class="numeric">{{.Text.CoverageFirst}}</th><th class="numeric">{{.Text.CoverageLast}}</th><th class="numeric">{{.Text.CoverageLongestGap}}</th><th>{{.Text.CoverageMissing}}</th></tr></thead><tbody>
+    {{range .CoverageRows}}<tr><td>{{.Code}} — {{.Name}}</td><td class="numeric">{{.Observed}}</td><td class="numeric">{{.Rate}}</td><td class="numeric">{{.Grade}}</td><td class="numeric">{{.First}}</td><td class="numeric">{{.Last}}</td><td class="numeric">{{.LongestGap}}</td><td>{{.Missing}}</td></tr>{{else}}<tr><td colspan="8" class="missing">{{.Text.SelectCountry}}</td></tr>{{end}}
   </tbody></table></div>
   <h2>{{.MapHeading}}</h2><section class="panel chart-wrap"><svg viewBox="0 0 1000 500" role="img" aria-label="{{.MapAlt}}">
     {{range .MapCountries}}<path d="{{.Path}}" fill="{{.Fill}}" stroke="#fff" stroke-width="0.7"><title>{{.Title}}</title></path>{{else}}<text x="500" y="250" text-anchor="middle" fill="#758198">{{.Text.MissingMapData}}</text>{{end}}
@@ -958,6 +963,27 @@ func valueAt(dataset *Dataset, country Country, year int, indicator string) (flo
 		return values[index], true
 	}
 	return dataset.gdpAt(country, year)
+}
+
+func coverageGrade(observedYears, totalYears int) (string, bool) {
+	if totalYears < 1 || observedYears < 0 || observedYears > totalYears {
+		return "", false
+	}
+	percentage := float64(observedYears) / float64(totalYears) * 100
+	switch {
+	case percentage >= 95:
+		return "A", true
+	case percentage >= 80:
+		return "B", true
+	case percentage >= 60:
+		return "C", true
+	case percentage >= 40:
+		return "D", true
+	case percentage > 0:
+		return "E", true
+	default:
+		return "F", true
+	}
 }
 
 func growthRate(dataset *Dataset, country Country, year int, indicator string) (float64, bool) {
@@ -1424,6 +1450,10 @@ func buildPage(dataset *Dataset, request *http.Request) pageData {
 			last = strconv.Itoa(lastObserved)
 		}
 		totalYears := to - from + 1
+		grade := text.Unavailable
+		if value, valid := coverageGrade(observedYears, totalYears); valid {
+			grade = value
+		}
 		page.CoverageRows = append(page.CoverageRows, coverageRow{
 			Code:       code,
 			Name:       country.Name,
@@ -1432,6 +1462,7 @@ func buildPage(dataset *Dataset, request *http.Request) pageData {
 			First:      first,
 			Last:       last,
 			LongestGap: longestGap,
+			Grade:      grade,
 			Missing:    missing,
 		})
 	}

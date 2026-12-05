@@ -85,6 +85,7 @@ Both non-Python dashboards provide:
 - Multi-year year-over-year growth trends and start-to-end cumulative change
 - Data coverage audit by country, with observed-year counts and missing-year details
 - First/last observation years and the longest consecutive gap for the selected indicator
+- A transparent A–F availability grade per country, based only on the selected range's coverage
 - Data service freshness and a private, live in-session activity feed
 - Device-local saved dashboard views for repeat consumers
 - GDP rankings for the selected end year

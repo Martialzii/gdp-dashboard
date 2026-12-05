@@ -62,6 +62,7 @@ Example,EXM,100,200
 		"el valor del año anterior es el denominador", "Tendencia del crecimiento interanual",
 		"Variación acumulada (1960–1961)", "100.00%",
 		"Auditoría de cobertura (1960–1961)", "Años observados / totales",
+		"Calificación de cobertura", "Calificaciones: A ≥95%",
 		"Primero disponible", "Mayor intervalo sin datos",
 		"Servicios de datos", "Actividad en directo", "no se envían datos de uso",
 		"Personaliza tu vista", "Guardar esta vista en este dispositivo",
@@ -90,17 +91,51 @@ Missing Economy,MIS,,,
 		coverageByCode[row.Code] = row
 	}
 	if got := coverageByCode["CMP"]; got.Observed != "3/3" || got.Rate != "100.0%" ||
-		got.First != "1960" || got.Last != "1962" || got.LongestGap != "None" || got.Missing != "None" {
+		got.Grade != "A" || got.First != "1960" || got.Last != "1962" ||
+		got.LongestGap != "None" || got.Missing != "None" {
 		t.Errorf("complete coverage should include zero-valued observations: %+v", got)
 	}
 	if got := coverageByCode["PAR"]; got.Observed != "2/3" || got.Rate != "66.7%" ||
-		got.First != "1960" || got.Last != "1962" || got.LongestGap != "1961" || got.Missing != "1961" {
+		got.Grade != "C" || got.First != "1960" || got.Last != "1962" ||
+		got.LongestGap != "1961" || got.Missing != "1961" {
 		t.Errorf("partial coverage should identify the missing year: %+v", got)
 	}
 	if got := coverageByCode["MIS"]; got.Observed != "0/3" || got.Rate != "0.0%" ||
+		got.Grade != "F" ||
 		got.First != "Unavailable" || got.Last != "Unavailable" || got.LongestGap != "1960–1962 (3)" ||
 		got.Missing != "1960, 1961, 1962" {
 		t.Errorf("missing observations should report zero coverage: %+v", got)
+	}
+}
+
+func TestCoverageGradeThresholdsAndInvalidInputs(t *testing.T) {
+	tests := []struct {
+		observed, total int
+		expected        string
+	}{
+		{95, 100, "A"},
+		{94, 100, "B"},
+		{80, 100, "B"},
+		{79, 100, "C"},
+		{60, 100, "C"},
+		{59, 100, "D"},
+		{40, 100, "D"},
+		{39, 100, "E"},
+		{1, 100, "E"},
+		{0, 100, "F"},
+	}
+	for _, test := range tests {
+		got, valid := coverageGrade(test.observed, test.total)
+		if !valid || got != test.expected {
+			t.Errorf("coverageGrade(%d, %d) = %q, %t; want %q, true",
+				test.observed, test.total, got, valid, test.expected)
+		}
+	}
+	for _, test := range [][2]int{{0, 0}, {-1, 10}, {11, 10}} {
+		if got, valid := coverageGrade(test[0], test[1]); valid {
+			t.Errorf("coverageGrade(%d, %d) = %q, true; want invalid",
+				test[0], test[1], got)
+		}
 	}
 }
 

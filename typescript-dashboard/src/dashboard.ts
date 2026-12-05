@@ -1,4 +1,4 @@
-import { summarizeCoverage } from "./coverage.js";
+import { gradeCoverage, summarizeCoverage } from "./coverage.js";
 
 interface Country {
   code: string;
@@ -55,9 +55,10 @@ const translations = {
     cumulativeGrowth: "Cumulative change ({from}–{to})",
     cumulativeGrowthHint: "Percent change from the selected start year to the end year, using the start-year value as the denominator.",
     coverageHeading: "Data coverage audit ({from}–{to})",
-    coverageHint: "Shows reported observations for the selected indicator. Coverage describes availability, not data quality.",
+    coverageHint: "Shows availability, not data quality. Grades: A ≥95%, B ≥80%, C ≥60%, D ≥40%, E >0%, F =0%.",
     coverageObserved: "Observed / total years",
     coverageRate: "Coverage",
+    coverageGrade: "Coverage grade",
     coverageFirst: "First reported",
     coverageLast: "Last reported",
     coverageLongestGap: "Longest missing run",
@@ -143,9 +144,10 @@ const translations = {
     cumulativeGrowth: "Variación acumulada ({from}–{to})",
     cumulativeGrowthHint: "Cambio porcentual desde el año inicial hasta el año final, usando el valor del año inicial como denominador.",
     coverageHeading: "Auditoría de cobertura ({from}–{to})",
-    coverageHint: "Muestra las observaciones disponibles del indicador seleccionado. La cobertura indica disponibilidad, no calidad de los datos.",
+    coverageHint: "Muestra disponibilidad, no calidad de los datos. Calificaciones: A ≥95%, B ≥80%, C ≥60%, D ≥40%, E >0%, F =0%.",
     coverageObserved: "Años observados / totales",
     coverageRate: "Cobertura",
+    coverageGrade: "Calificación de cobertura",
     coverageFirst: "Primero disponible",
     coverageLast: "Último disponible",
     coverageLongestGap: "Mayor intervalo sin datos",
@@ -231,9 +233,10 @@ const translations = {
     cumulativeGrowth: "Variation cumulée ({from}–{to})",
     cumulativeGrowthHint: "Variation en pourcentage entre les années de début et de fin, avec la valeur de l'année de début comme dénominateur.",
     coverageHeading: "Audit de couverture ({from}–{to})",
-    coverageHint: "Affiche les observations disponibles pour l’indicateur choisi. La couverture décrit la disponibilité, pas la qualité des données.",
+    coverageHint: "Indique la disponibilité, pas la qualité des données. Notes : A ≥95%, B ≥80%, C ≥60%, D ≥40%, E >0%, F =0%.",
     coverageObserved: "Années observées / total",
     coverageRate: "Couverture",
+    coverageGrade: "Note de couverture",
     coverageFirst: "Première année disponible",
     coverageLast: "Dernière année disponible",
     coverageLongestGap: "Plus longue période manquante",
@@ -507,6 +510,7 @@ function applyStaticTranslations(): void {
   element<HTMLTableCellElement>("coverage-country-heading").textContent = message("country");
   element<HTMLTableCellElement>("coverage-observed-heading").textContent = message("coverageObserved");
   element<HTMLTableCellElement>("coverage-rate-heading").textContent = message("coverageRate");
+  element<HTMLTableCellElement>("coverage-grade-heading").textContent = message("coverageGrade");
   element<HTMLTableCellElement>("coverage-first-heading").textContent = message("coverageFirst");
   element<HTMLTableCellElement>("coverage-last-heading").textContent = message("coverageLast");
   element<HTMLTableCellElement>("coverage-longest-gap-heading").textContent = message("coverageLongestGap");
@@ -946,7 +950,7 @@ function renderCoverageAudit(countries: Country[], fromYear: number, toYear: num
   if (countries.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 7;
+    cell.colSpan = 8;
     cell.className = "missing";
     cell.textContent = message("selectCountry");
     row.append(cell);
@@ -968,6 +972,9 @@ function renderCoverageAudit(countries: Country[], fromYear: number, toYear: num
     const rateCell = document.createElement("td");
     rateCell.className = "numeric";
     rateCell.textContent = `${((summary.observedYears / totalYears) * 100).toFixed(1)}%`;
+    const gradeCell = document.createElement("td");
+    gradeCell.className = "numeric";
+    gradeCell.textContent = gradeCoverage(summary.observedYears, totalYears);
     const firstCell = document.createElement("td");
     firstCell.className = "numeric";
     firstCell.textContent = summary.firstObservedYear === undefined
@@ -989,7 +996,7 @@ function renderCoverageAudit(countries: Country[], fromYear: number, toYear: num
     missingCell.textContent = summary.missingYears.length > 0
       ? summary.missingYears.join(", ")
       : message("noMissingYears");
-    row.append(countryCell, observedCell, rateCell, firstCell, lastCell, longestGapCell, missingCell);
+    row.append(countryCell, observedCell, rateCell, gradeCell, firstCell, lastCell, longestGapCell, missingCell);
     body.append(row);
   }
 }
