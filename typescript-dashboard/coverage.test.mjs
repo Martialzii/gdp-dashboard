@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { summarizeCoverage } from "./dist/coverage.js";
+import { gradeCoverage, summarizeCoverage } from "./dist/coverage.js";
+
+test("assigns the documented coverage grade at each threshold", () => {
+  assert.deepEqual(
+    [95, 94, 80, 79, 60, 59, 40, 39, 1, 0].map((observed) => gradeCoverage(observed, 100)),
+    ["A", "B", "B", "C", "C", "D", "D", "E", "E", "F"],
+  );
+  assert.throws(() => gradeCoverage(1, 0), RangeError);
+  assert.throws(() => gradeCoverage(3, 2), RangeError);
+});
 
 test("summarizes complete, partial, and absent observations", () => {
   assert.deepEqual(summarizeCoverage(2000, 2002, new Set([2000, 2001, 2002])), {

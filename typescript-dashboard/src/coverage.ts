@@ -7,6 +7,22 @@ export interface CoverageSummary {
   longestMissingEnd?: number;
 }
 
+export type CoverageGrade = "A" | "B" | "C" | "D" | "E" | "F";
+
+export function gradeCoverage(observedYears: number, totalYears: number): CoverageGrade {
+  if (!Number.isInteger(observedYears) || !Number.isInteger(totalYears) ||
+      totalYears < 1 || observedYears < 0 || observedYears > totalYears) {
+    throw new RangeError("Coverage years must be integers with 0 <= observed <= total and total > 0");
+  }
+  const percentage = (observedYears / totalYears) * 100;
+  if (percentage >= 95) return "A";
+  if (percentage >= 80) return "B";
+  if (percentage >= 60) return "C";
+  if (percentage >= 40) return "D";
+  if (percentage > 0) return "E";
+  return "F";
+}
+
 export function summarizeCoverage(
   fromYear: number,
   toYear: number,
